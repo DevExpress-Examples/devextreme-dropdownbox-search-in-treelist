@@ -3,7 +3,7 @@ import {
 } from 'react';
 import SelectBox from 'devextreme-react/select-box';
 import NumberBox from 'devextreme-react/number-box';
-import 'devextreme/dist/css/dx.light.css';
+import 'devextreme/dist/css/dx.fluent-next.blue.light.css';
 import './App.css';
 import { type DataSource } from 'devextreme-react/common/data';
 import DropDownList from './components/DropDownList/DropDownList.tsx';
