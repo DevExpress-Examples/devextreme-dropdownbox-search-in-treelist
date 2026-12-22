@@ -1,6 +1,5 @@
 import {
-  Component, Input, OnInit, OnChanges, SimpleChanges, ViewChild, ChangeDetectorRef,
-  ChangeDetectionStrategy
+  Component, Input, OnInit, OnChanges, SimpleChanges, ViewChild, signal
 } from '@angular/core';
 import { DxDropDownBoxComponent, DxTreeListComponent } from 'devextreme-angular';
 import type { DxTreeListTypes } from 'devextreme-angular/ui/tree-list';
@@ -16,7 +15,6 @@ import { DxNumberBoxModule } from 'devextreme-angular/ui/number-box';
   selector: 'app-drop-down-list',
   imports: [DxDropDownBoxModule, DxTreeListModule, DxSelectBoxModule, DxNumberBoxModule],
   templateUrl: './drop-down-list.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./drop-down-list.component.scss'],
 })
 export class DropDownListComponent implements OnInit, OnChanges {
@@ -36,15 +34,15 @@ export class DropDownListComponent implements OnInit, OnChanges {
 
   @ViewChild('dropDownBoxRef', { static: false }) dropDownBoxRef!: DxDropDownBoxComponent;
 
-  value: number | null = null;
+  readonly value = signal<number | null>(null);
 
-  dropDownBoxOpened = false;
+  readonly dropDownBoxOpened = signal(false);
 
-  selectedRowKeys: number[] = [];
+  readonly selectedRowKeys = signal<number[]>([]);
 
-  focusedRowKey: number | null = null;
+  readonly focusedRowKey = signal<number | null>(null);
 
-  focusedRowIndex = 0;
+  readonly focusedRowIndex = signal(0);
 
   private searchTimerId: ReturnType<typeof setTimeout> | null = null;
 
@@ -56,12 +54,12 @@ export class DropDownListComponent implements OnInit, OnChanges {
 
   private autoSelectionFlag = false;
 
-  constructor(readonly service: Service, private readonly cdr: ChangeDetectorRef) {}
+  constructor(readonly service: Service) {}
 
   ngOnInit(): void {
-    this.value = this.selectedRowKey;
-    this.selectedRowKeys = [this.selectedRowKey];
-    this.focusedRowKey = this.selectedRowKey;
+    this.value.set(this.selectedRowKey);
+    this.selectedRowKeys.set([this.selectedRowKey]);
+    this.focusedRowKey.set(this.selectedRowKey);
     this.dataSource.on('changed', this.changedHandler);
   }
 
@@ -89,7 +87,7 @@ export class DropDownListComponent implements OnInit, OnChanges {
     if (this.searchTimerId) clearTimeout(this.searchTimerId);
 
     const instance = e.component;
-    if (!this.dropDownBoxOpened) this.dropDownBoxOpened = true;
+    if (!this.dropDownBoxOpened()) this.dropDownBoxOpened.set(true);
 
     if (this.service.isSearchIncomplete(instance)) {
       const text = instance.option('text');
@@ -134,12 +132,12 @@ export class DropDownListComponent implements OnInit, OnChanges {
     const isTextEqualToDisplayValue = text === displayValue?.[0];
     const shouldClearSelection = (value && !text) || !isTextEqualToDisplayValue;
 
-    if (shouldClearSelection && this.selectedRowKeys.length) {
+    if (shouldClearSelection && this.selectedRowKeys().length) {
       this.resetSelectionFlag = true;
-      this.selectedRowKeys = [];
+      this.selectedRowKeys.set([]);
       treeListInstance.pageIndex(0).then(() => {
-        this.focusedRowIndex = 0;
-        this.focusedRowKey = firstRowKey;
+        this.focusedRowIndex.set(0);
+        this.focusedRowKey.set(firstRowKey);
         this.focusInput();
       }).catch(() => {});
     }
@@ -149,8 +147,8 @@ export class DropDownListComponent implements OnInit, OnChanges {
     if (e.name === 'text' && !e.value && this.listFirstLoadCompleted) {
       const treeListInstance = this.treeListRef?.instance;
       treeListInstance?.pageIndex(0).then(() => {
-        this.focusedRowIndex = 0;
-        this.focusedRowKey = firstRowKey;
+        this.focusedRowIndex.set(0);
+        this.focusedRowKey.set(firstRowKey);
       }).catch(() => {});
     }
   }
@@ -161,15 +159,15 @@ export class DropDownListComponent implements OnInit, OnChanges {
       this.searchTimerId = null;
     }
     if (e.value) {
-      this.dropDownBoxOpened = false;
+      this.dropDownBoxOpened.set(false);
     }
   }
 
   onKeyDown(e: DxDropDownBoxTypes.KeyDownEvent): void {
     if (e.event?.originalEvent?.key !== 'ArrowDown') return;
     const treeListInstance = this.treeListRef?.instance;
-    if (!this.dropDownBoxOpened) {
-      this.dropDownBoxOpened = true;
+    if (!this.dropDownBoxOpened()) {
+      this.dropDownBoxOpened.set(true);
     } else if (treeListInstance) {
       treeListInstance.focus();
     }
@@ -183,17 +181,17 @@ export class DropDownListComponent implements OnInit, OnChanges {
     const resetValue = text && text !== displayValue;
 
     if (!this.hasLoadedItems) {
-      this.value = null;
-      this.selectedRowKeys = [];
+      this.value.set(null);
+      this.selectedRowKeys.set([]);
       this.dataSource.filter(null);
       this.dataSource.load().then(() => {}).catch(() => {});
     }
 
-    if (resetValue && !this.selectedRowKeys.length) {
+    if (resetValue && !this.selectedRowKeys().length) {
       this.autoSelectionFlag = true;
       const firstKey = treeListInstance.getKeyByRowIndex(0) as number;
-      this.selectedRowKeys = [firstKey];
-      this.focusedRowKey = firstKey;
+      this.selectedRowKeys.set([firstKey]);
+      this.focusedRowKey.set(firstKey);
     }
   }
 
@@ -205,8 +203,9 @@ export class DropDownListComponent implements OnInit, OnChanges {
   }
 
   treeListOnKeyDown(e: DxTreeListTypes.KeyDownEvent): void {
-    if (e.event?.key === 'Enter' && this.focusedRowKey) {
-      this.selectedRowKeys = [this.focusedRowKey];
+    const focusedRowKey = this.focusedRowKey();
+    if (e.event?.key === 'Enter' && focusedRowKey) {
+      this.selectedRowKeys.set([focusedRowKey]);
       this.resetSelectionFlag = false;
     }
   }
@@ -214,8 +213,7 @@ export class DropDownListComponent implements OnInit, OnChanges {
   onSelectionChanged(e: DxTreeListTypes.SelectionChangedEvent): void {
     if (!this.resetSelectionFlag) {
       const keys = e.selectedRowKeys as number[];
-      this.value = keys.length ? keys[0] : null;
-      this.cdr.detectChanges();
+      this.value.set(keys.length ? keys[0] : null);
       if (!this.autoSelectionFlag) {
         this.focusInput();
       }

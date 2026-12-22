@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, signal } from '@angular/core';
 import { DataSource } from 'devextreme-angular/common/data';
 import { Service, Employee, SearchExprItem } from './app.service';
 import { DxDropDownBoxModule } from 'devextreme-angular/ui/drop-down-box';
@@ -11,7 +11,6 @@ import { DropDownListComponent } from './drop-down-list/drop-down-list.component
   selector: 'app-root',
   imports: [DxDropDownBoxModule, DxTreeListModule, DxSelectBoxModule, DxNumberBoxModule, DropDownListComponent],
   templateUrl: './app.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./app.component.scss'],
 })
 export class AppComponent implements OnInit {
@@ -19,7 +18,7 @@ export class AppComponent implements OnInit {
 
   dropDownBoxDataSource!: DataSource;
 
-  displayExpr: ((item: any) => string) | undefined;
+  readonly displayExpr = signal<((item: any) => string) | undefined>(undefined);
 
   searchExprItems!: SearchExprItem[];
 
@@ -36,7 +35,7 @@ export class AppComponent implements OnInit {
     this.dropDownBoxDataSource = this.dataSource;
 
     (this.service.lookupStore.load() as Promise<Employee[]>).then((items) => {
-      this.displayExpr = (item: any): string => this.service.getDisplayExpr(item, items);
+      this.displayExpr.set((item: any): string => this.service.getDisplayExpr(item, items));
       return items;
     }).catch((error) => {
       console.error('Failed to load lookup data:', error);
